@@ -89,3 +89,17 @@ python scripts/stems.py premaster.wav stems/*.wav
 python scripts/audio.py probe delivery/master.wav
 python scripts/audio.py probe delivery/listen.mp3
 ```
+
+## 8　定位同长度的旧版或漏改段
+
+两个版本即使时长、响度和真峰值相同，第二次重复也可能仍是旧编曲。先在工程里试听和确认这一次修改，保留本次渲染作为参照，再从实际交付目录打开文件。把每次出现的起始秒数和检查长度单独列出。尽量选短而明确的窗口，覆盖要检查的动作。示例有两个改动点和一处应保持原样的对照段。
+
+```sh
+python scripts/revision.py approved.wav delivery/final.wav --previous prior.wav \
+  --window 6.2 0.9 --window 21.4 0.9 --control 12.0 1.5
+```
+
+- 同一文件或硬链接、重复窗口、越界、声道、采样率或帧数不同会报输入错误。选用独立的、逐采样对齐的无损 PCM 或浮点文件。脚本不会自动平移或归一化。
+- 无 `--previous` 时，`match` 表示窗口与参照的逐采样峰值差在容差内。加上前版后，改动段还必须能与旧版区分。`stale` 表示只吻合旧版，`mismatch` 表示没对上新版，`edit_unproven` 表示无法证明发生了更新。没有有效信号时返回 `quiet_unproven`。若旧版有声而新版刻意消音，可以验证这次删除。
+- `--control` 需与前版同时使用，只选原本应保持相同的窗口。`control_changed` 提醒预期不变处也被改动。全局母带、增益或时间轴改变时不宜把旧版当作严格对照。
+- 默认绝对误差容限为满量程的 `2e-6`，按位深和抖动设置 `--tolerance`。输出给出最坏采样位置和声道。全部匹配返回 0，差异或证据不足返回 1，输入错误返回 2。仅证明所选窗口与参照的关系，不能判断演奏是否合适。压缩试听用解码后测量和人工对听复核。

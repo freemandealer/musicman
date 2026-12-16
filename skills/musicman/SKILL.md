@@ -24,6 +24,7 @@ description: 根据原创录音、音频分轨、乐谱或听感反馈实际制�
 - [pulse.py](scripts/pulse.py) 计算拍点、检查实际事件时间和偏差。支持分段速度，不改录音。
 - [voice.py](scripts/voice.py) 从单旋律音轨提取稳定音高区间，按人工锚点做时值和音高调整。对复调素材先分离或改用合适的分析方法。
 - [stems.py](scripts/stems.py) 分块验证分轨求和能否重建指定总线，报告可定位的最大残差。
+- [revision.py](scripts/revision.py) 对照可信渲染，逐处检查交付文件中的重复段，区分漏改、旧版和证据不足。
 
 ## 把验证过的改进送回来
 

@@ -41,6 +41,7 @@ python -B -m unittest discover -s tests -v
 | 响度、真峰值及 A/B 试听 | [audio.py](skills/musicman/scripts/audio.py) |
 | 单旋律音域与时值、音高调整 | [voice.py](skills/musicman/scripts/voice.py) |
 | 分轨与母带处理前总线的求和检查 | [stems.py](skills/musicman/scripts/stems.py) |
+| 逐遍核对指定改动是否进入无损交付文件 | [revision.py](skills/musicman/scripts/revision.py) |
 
 ## 如何持续改进
 
