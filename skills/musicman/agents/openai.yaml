@@ -1,0 +1,4 @@
+interface:
+  display_name: "Musicman · 音乐制作"
+  short_description: "从录音和听感反馈出发，制作、修订编曲，校对节拍并验证交付音频"
+  default_prompt: "请用 $musicman 分析我的录音，完成编曲改动，提供可核对的试听和交付文件。"
