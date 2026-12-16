@@ -20,7 +20,7 @@ description: 根据原创录音、音频分轨、乐谱或听感反馈实际制�
 
 脚本路径相对于本技能目录。输入输出用绝对路径或相对于当前工程的路径，先看相应的 `--help`。仅使用任务需要的工具。优先使用已配置的 Python 虚拟环境，例如本机已有的 `~/.local/share/musicman/venv/bin/python`。依赖清单见 [requirements.txt](scripts/requirements.txt)。
 
-- [audio.py](scripts/audio.py) 用 FFmpeg 测量本地音频，制作不同时间起点的等长 A/B 片段。
+- [audio.py](scripts/audio.py) 用 FFmpeg 测量音频、制作等长 A/B 片段。分享前可用 `share` 清理试听副本的附带标签并核对声音。
 - [pulse.py](scripts/pulse.py) 计算拍点、检查实际事件时间和偏差。支持分段速度，不改录音。
 - [voice.py](scripts/voice.py) 从单旋律音轨提取稳定音高区间，按人工锚点做时值和音高调整。对复调素材先分离或改用合适的分析方法。
 - [stems.py](scripts/stems.py) 分块验证分轨求和能否重建指定总线，报告可定位的最大残差。

@@ -1,5 +1,6 @@
 """Inspect audio or build a reversible, level-controlled comparison using FFmpeg."""
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -102,11 +103,73 @@ def compare(a, b, output, start_a, start_b, seconds, gap, preserve):
                 excerpt_seconds=seconds, gains_db=gains, preserve_level=preserve, rendered=final)
 
 
+def inventory(path):
+    fields = ("stream=codec_type,codec_name,channels,sample_rate:stream_tags:"
+              "format_tags:chapter=start_time,end_time:chapter_tags")
+    return json.loads(run(["ffprobe", "-v", "error", "-show_entries", fields, "-of", "json",
+                           local(path)]).stdout)
+
+
+def pcm_digest(path):
+    """Stream a float64 decode to a digest instead of writing a second PCM file."""
+    return run(["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", local(path),
+                "-map", "0:a:0", "-c:a", "pcm_f64le", "-f", "hash", "-hash", "sha256", "-"]).stdout.strip()
+
+
+def share_copy(source, output):
+    """Drop inherited metadata in an independent listening copy. Never claim anonymity."""
+    src, dst = Path(local(source)), Path(output)
+    suffix = src.suffix.lower()
+    if suffix not in {".wav", ".flac", ".mp3", ".m4a"} or dst.suffix.lower() != suffix:
+        raise ValueError("Use the same supported format for both paths: WAV, FLAC, MP3 or M4A")
+    if dst.exists() or dst.is_symlink():
+        raise ValueError("Choose a new file for the listening copy")
+    details = inventory(src)
+    tracks = [s for s in details["streams"] if s["codec_type"] == "audio"]
+    if len(tracks) != 1:
+        raise ValueError("Select a file with a single audio stream first")
+    stream = tracks[0]
+    dst.parent.mkdir(exist_ok=True, parents=True)
+    with tempfile.TemporaryDirectory(dir=dst.parent) as folder:
+        temp = Path(folder) / ("copy" + suffix)
+        # Preserve sample-accurate edit list boundaries for AAC.
+        opts = ["-movie_timescale", stream["sample_rate"]] if suffix == ".m4a" else []
+        run(["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", str(src),
+             "-map", "0:a:0", "-map_metadata", "-1", "-map_metadata:s", "-1",
+             "-map_chapters", "-1", "-c:a", "copy", "-fflags", "+bitexact", *opts, str(temp)])
+        out = inventory(temp)
+        if len(out.get("streams", [])) != 1 or out.get("chapters"):
+            raise ValueError("Unexpected stream or chapters after copying")
+        copy = out["streams"][0]
+        for key in ("codec_name", "codec_type", "sample_rate", "channels"):
+            if copy.get(key) != stream.get(key):
+                raise ValueError("Audio stream properties changed")
+        allowed = {"major_brand", "minor_version", "compatible_brands"} if suffix == ".m4a" else set()
+        defaults = {"language": "und", "handler_name": "SoundHandler"} if suffix == ".m4a" else {}
+        if suffix == ".mp3":
+            # Some Xing headers have the muxer's fixed bit-exact encoder identifier.
+            defaults = {"encoder": "Lavf"}
+        if (set(out.get("format", {}).get("tags", {})) - allowed or
+                any(defaults.get(k) != v for k, v in copy.get("tags", {}).items())):
+            raise ValueError("Unexpected tags remain. Review the output of the local muxer")
+        original = pcm_digest(src)
+        if (not re.fullmatch(r"SHA256=[0-9a-f]{64}", original)
+                or original == "SHA256=" + hashlib.sha256(b"").hexdigest()
+                or original != pcm_digest(temp)):
+            raise ValueError("Decoded audio empty or changed, no listening copy written")
+        os.link(temp, dst)
+    return dict(codec=stream["codec_name"], channels=stream["channels"],
+                rate=int(stream["sample_rate"]), pcm_equal=True, metadata_checked=True)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     subs = p.add_subparsers(dest="mode", required=True)
     q = subs.add_parser("probe", help="Duration, format and EBU R128 measurements")
     q.add_argument("input")
+    q = subs.add_parser("share", help="Write a same-format copy without inherited metadata or artwork")
+    q.add_argument("input")
+    q.add_argument("output")
     q = subs.add_parser("ab", help="Equal-duration, level-matched A then B")
     for key in ["a", "b", "output"]:
         q.add_argument(key)
@@ -115,8 +178,11 @@ def main():
     q.add_argument("--preserve-level", action="store_true", help="Retain relative level differences")
     args = vars(p.parse_args())
     try:
-        if args.pop("mode") == "probe":
+        mode = args.pop("mode")
+        if mode == "probe":
             report = measure(args["input"])
+        elif mode == "share":
+            report = share_copy(args["input"], args["output"])
         else:
             args["preserve"] = args.pop("preserve_level")
             report = compare(**args)
